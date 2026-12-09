@@ -1,16 +1,19 @@
 import { Router } from "express";
 import * as c from "../controllers/books.controller.js";
+import { validate } from "../middlewares/validate.js";
+import {
+  createBookSchema,
+  updateBookSchema,
+  listQuerySchema,
+  idParamsSchema
+} from "../schemas/book.js";
 
 const router = Router();
 
-// ТОДОРХОЙ хаягууд дээр, хувьсагчтай хаяг (/:id) доор
-router.get("/stats", c.stats);
-router.get("/search", c.search);
-
-router.get("/", c.list);
-router.get("/:id", c.getOne);
-router.post("/", c.create);
-router.patch("/:id", c.update);
-router.delete("/:id", c.remove);
+router.get("/", validate(listQuerySchema, "query"), c.list);
+router.get("/:id", validate(idParamsSchema, "params"), c.getOne);
+router.post("/", validate(createBookSchema), c.create);
+router.patch("/:id", validate(idParamsSchema, "params"), validate(updateBookSchema), c.update);
+router.delete("/:id", validate(idParamsSchema, "params"), c.remove);
 
 export default router;

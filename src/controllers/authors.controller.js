@@ -1,40 +1,92 @@
 import { prisma } from "../db.js";
-import { getPaging } from "../utils/paging.js";
 
 export async function getAuthors(req, res) {
-  const { page, limit, skip } = getPaging(req.query);
-  const { q } = req.query;
-
-  const where = q
-    ? { name: { contains: q, mode: "insensitive" } }
-    : {};
+  const { page, limit, q } = req.valid.query;
+  const skip = (page - 1) * limit;
+  const where = q ? { name: { contains: q, mode: "insensitive" } } : {};
 
   const [authors, total] = await Promise.all([
     prisma.author.findMany({
       where,
       skip,
       take: limit,
-      include: {
-        _count: { select: { books: true } }
-      },
+      include: { _count: { select: { books: true } } },
       orderBy: { id: "asc" }
     }),
     prisma.author.count({ where })
   ]);
 
   const pages = Math.ceil(total / limit);
-
   res.json({
     data: authors,
-    meta: {
-      page,
-      limit,
-      total,
-      pages,
-      hasNext: page < pages,
-      hasPrev: page > 1
-    }
+    meta: { page, limit, total, pages, hasNext: page < pages, hasPrev: page > 1 }
   });
 }
 
-// (getAuthor, createAuthor, getAuthorBooks, createAuthorBook, deleteAuthor функцүүд хэвээр байна)
+export async function getAuthor(req, res) {
+  const { id } = req.valid.params;
+  const author = await prisma.author.findUnique({ where: { id }, include: { books: true } });
+  if (!author) return res.status(404).json({ message: "Зохиолч олдсонгүй" });
+  res.json(author);
+}
+
+export async function createAuthor(req, res) {
+  try {
+    const author = await prisma.author.create({ data: req.valid.body });
+    res.status(201).json(author);
+  } catch (err) {
+    if (err.code === "P2002") {
+      return res.status(409).json({ message: "Энэ email бүртгэлтэй байна", field: "email" });
+    }
+    throw err;
+  }
+}
+
+export async function updateAuthor(req, res) {
+  const { id } = req.valid.params;
+  try {
+    const author = await prisma.author.update({ where: { id }, data: req.valid.body });
+    res.json(author);
+  } catch (err) {
+    if (err.code === "P2002") {
+      return res.status(409).json({ message: "Энэ email бүртгэлтэй байна", field: "email" });
+    }
+    res.status(404).json({ message: "Зохиолч олдсонгүй" });
+  }
+}
+
+export async function getAuthorBooks(req, res) {
+  const { id } = req.valid.params;
+  const author = await prisma.author.findUnique({ where: { id }, include: { books: true } });
+  if (!author) return res.status(404).json({ message: "Зохиолч олдсонгүй" });
+  res.json(author.books);
+}
+
+export async function createAuthorBook(req, res) {
+  const { id: authorId } = req.valid.params;
+  try {
+    const book = await prisma.book.create({
+      data: { ...req.valid.body, authorId }
+    });
+    res.status(201).json(book);
+  } catch (err) {
+    if (err.code === "P2003") {
+      return res.status(404).json({ message: "Зохиолч олдсонгүй" });
+    }
+    throw err;
+  }
+}
+
+export async function deleteAuthor(req, res) {
+  const { id } = req.valid.params;
+  const author = await prisma.author.findUnique({
+    where: { id },
+    include: { _count: { select: { books: true } } }
+  });
+  if (!author) return res.status(404).json({ message: "Зохиолч олдсонгүй" });
+  if (author._count.books > 0) {
+    return res.status(409).json({ message: "Номтой зохиолчийг устгах боломжгүй" });
+  }
+  await prisma.author.delete({ where: { id } });
+  res.status(204).end();
+}
