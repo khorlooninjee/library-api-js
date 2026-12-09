@@ -1,0 +1,206 @@
+openapi: 3.0.3
+info:
+  title: Library API
+  version: 1.0.0
+  description: BED411 номын сангийн АРІ
+servers:
+  - url: http://localhost:3000
+
+paths:
+  /books:
+    get:
+      tags: [Books]
+      summary: Номын жагсаалт
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, minimum: 1, maximum: 50 }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [title, price, createdAt]
+            default: createdAt
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: authorId
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Номын жагсаалт
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookList"
+    post:
+      tags: [Books]
+      summary: Ном нэмэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, price, authorId]
+              properties:
+                title: { type: string }
+                price: { type: integer, minimum: 1 }
+                authorId: { type: integer }
+      responses:
+        "201":
+          description: Үүссэн ном
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+        "400":
+          description: Буруу өгөгдөл
+
+  /books/{id}:
+    get:
+      tags: [Books]
+      summary: Нэг ном
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Олдсон ном
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+        "404":
+          description: Олдсонгүй
+    patch:
+      tags: [Books]
+      summary: Ном засах
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                price: { type: integer, minimum: 1 }
+                isAvailable: { type: boolean }
+                authorId: { type: integer }
+      responses:
+        "200":
+          description: Шинэчлэгдсэн ном
+        "404":
+          description: Олдсонгүй
+    delete:
+      tags: [Books]
+      summary: Ном устгах
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Устгагдсан
+        "404":
+          description: Олдсонгүй
+
+  /authors:
+    get:
+      tags: [Authors]
+      summary: Зохиолчдын жагсаалт
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, minimum: 1, maximum: 50 }
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Зохиолчдын жагсаалт
+    post:
+      tags: [Authors]
+      summary: Зохиолч нэмэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email]
+              properties:
+                name: { type: string }
+                email: { type: string }
+      responses:
+        "201":
+          description: Үүссэн зохиолч
+
+  /authors/{id}/books:
+    get:
+      tags: [Authors]
+      summary: Зохиолчийн номууд
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Номын жагсаалт
+        "404":
+          description: Зохиолч олдсонгүй
+
+components:
+  schemas:
+    Author:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+    Book:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        price: { type: integer }
+        isAvailable: { type: boolean }
+        authorId: { type: integer }
+    BookList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Book"
+        meta:
+          type: object
+          properties:
+            page: { type: integer }
+            limit: { type: integer }
+            total: { type: integer }
+            pages: { type: integer }
+            hasNext: { type: boolean }
+            hasPrev: { type: boolean }
