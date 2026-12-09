@@ -1,84 +1,87 @@
 import { prisma } from "../db.js";
 
-export async function list(req, res) {
-  const books = await prisma.book.findMany({
-    include: { author: true },
-    orderBy: { id: "asc" }
-  });
-  res.json(books);
-}
+function buildWhere(query) {
+  const where = {};
 
-export async function getOne(req, res) {
-  const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return res.status(400).json({ message: "id буруу" });
+  if (query.authorId) {
+    const id = Number(query.authorId);
+    if (Number.isNaN(id)) {
+      throw { status: 400, message: "authorId тоо байх ёстой" };
+    }
+    where.authorId = id;
   }
 
-  const book = await prisma.book.findUnique({
-    where: { id },
+  if (query.available !== undefined) {
+    where.isAvailable = query.available === "true";
+  }
+
+  if (query.q) {
+    where.title = { contains: query.q, mode: "insensitive" };
+  }
+
+  if (query.author) {
+    where.author = {
+      name: { contains: query.author, mode: "insensitive" }
+    };
+  }
+
+  const price = {};
+  if (query.minPrice) {
+    const min = Number(query.minPrice);
+    if (Number.isNaN(min)) throw { status: 400, message: "minPrice тоо байх ёстой" };
+    price.gte = min;
+  }
+  if (query.maxPrice) {
+    const max = Number(query.maxPrice);
+    if (Number.isNaN(max)) throw { status: 400, message: "maxPrice тоо байх ёстой" };
+    price.lte = max;
+  }
+  if (Object.keys(price).length > 0) {
+    where.price = price;
+  }
+
+  // Бие даалт 1: ?ids=1,3,5
+  if (query.ids) {
+    const ids = query.ids.split(",").map(Number);
+    if (ids.some(Number.isNaN)) {
+      throw { status: 400, message: "ids зөвхөн тоонууд байх ёстой" };
+    }
+    where.id = { in: ids };
+  }
+
+  return where;
+}
+
+function buildOrderBy(query) {
+  const allowed = ["title", "price", "createdAt", "id"];
+  let rawSort = query.sort ?? "";
+  let defaultOrder = "desc";
+
+  // Бие даалт 2: ?sort=-price гэвэл desc, ?sort=price гэвэл asc
+  if (rawSort.startsWith("-")) {
+    rawSort = rawSort.slice(1);
+    defaultOrder = "desc";
+  } else if (rawSort) {
+    defaultOrder = "asc";
+  }
+
+  const sort = allowed.includes(rawSort) ? rawSort : "createdAt";
+  const order = query.order === "asc" || query.order === "desc" ? query.order : defaultOrder;
+
+  return { [sort]: order };
+}
+
+export async function list(req, res) {
+  const where = buildWhere(req.query);
+  const orderBy = buildOrderBy(req.query);
+
+  const books = await prisma.book.findMany({
+    where,
+    orderBy,
     include: { author: true }
   });
 
-  if (!book) {
-    return res.status(404).json({ message: "Ном олдсонгүй" });
-  }
-  res.json(book);
+  res.json(books);
 }
 
-export async function create(req, res) {
-  const { title, price, authorId } = req.body;
-
-  if (!title || typeof price !== "number" || typeof authorId !== "number") {
-    return res.status(400).json({ message: "title, price, authorId шаардлагатай" });
-  }
-
-  try {
-    const book = await prisma.book.create({
-      data: { title, price, authorId },
-      include: { author: true }
-    });
-    res.status(201).json(book);
-  } catch (err) {
-    if (err.code === "P2003") {
-      return res.status(400).json({ message: "Зохиолч олдсонгүй" });
-    }
-    throw err;
-  }
-}
-
-export async function update(req, res) {
-  const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return res.status(400).json({ message: "id буруу" });
-  }
-
-  const { id: _, ...safeData } = req.body;
-
-  try {
-    const book = await prisma.book.update({
-      where: { id },
-      data: safeData,
-      include: { author: true }
-    });
-    res.json(book);
-  } catch (err) {
-    if (err.code === "P2003") {
-      return res.status(400).json({ message: "Зохиолч олдсонгүй" });
-    }
-    res.status(404).json({ message: "Ном олдсонгүй" });
-  }
-}
-
-export async function remove(req, res) {
-  const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return res.status(400).json({ message: "id буруу" });
-  }
-
-  try {
-    await prisma.book.delete({ where: { id } });
-    res.status(204).end();
-  } catch {
-    res.status(404).json({ message: "Ном олдсонгүй" });
-  }
-}
+// Бусад getOne, create, update, remove функцүүд Семинар 6-тай яг ижил хэвээр үлдэнэ.
