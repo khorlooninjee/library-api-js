@@ -32,3 +32,8 @@ export const listQuerySchema = z.object({
 export const idParamsSchema = z.object({
   id: z.coerce.number().int().positive("id эерэг бүхэл тоо байх ёстой")
 });
+
+export type CreateBook = z.infer<typeof createBookSchema>;
+export type UpdateBook = z.infer<typeof updateBookSchema>;
+export type BookQuery = z.infer<typeof listQuerySchema>;
+export type IdParams = z.infer<typeof idParamsSchema>;

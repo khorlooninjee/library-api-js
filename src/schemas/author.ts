@@ -12,3 +12,7 @@ export const authorQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
   q: z.string().optional()
 });
+
+export type CreateAuthor = z.infer<typeof createAuthorSchema>;
+export type UpdateAuthor = z.infer<typeof updateAuthorSchema>;
+export type AuthorQuery = z.infer<typeof authorQuerySchema>;

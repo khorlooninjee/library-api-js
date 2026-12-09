@@ -1,13 +1,16 @@
+import type { Request, Response } from "express";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
+import type { CreateBook, UpdateBook, BookQuery, IdParams } from "../schemas/book.js";
 
-function buildWhere(query) {
-  const where = {};
+function buildWhere(query: BookQuery): Prisma.BookWhereInput {
+  const where: Prisma.BookWhereInput = {};
   if (query.authorId) where.authorId = query.authorId;
   if (query.available !== undefined) where.isAvailable = query.available === "true";
   if (query.q) where.title = { contains: query.q, mode: "insensitive" };
   if (query.author) where.author = { name: { contains: query.author, mode: "insensitive" } };
 
-  const price = {};
+  const price: Prisma.IntFilter = {};
   if (query.minPrice !== undefined) price.gte = query.minPrice;
   if (query.maxPrice !== undefined) price.lte = query.maxPrice;
   if (Object.keys(price).length > 0) where.price = price;
@@ -22,20 +25,20 @@ function buildWhere(query) {
   return where;
 }
 
-function buildOrderBy(query) {
+function buildOrderBy(query: BookQuery): Prisma.BookOrderByWithRelationInput {
   let rawSort = query.sort ?? "createdAt";
-  let defaultOrder = rawSort === "createdAt" ? "desc" : "asc";
+  let defaultOrder: "asc" | "desc" = rawSort === "createdAt" ? "desc" : "asc";
 
   if (rawSort.startsWith("-")) {
-    rawSort = rawSort.slice(1);
+    rawSort = rawSort.slice(1) as "title" | "price" | "createdAt";
     defaultOrder = "desc";
   }
   const order = query.order ?? defaultOrder;
   return { [rawSort]: order };
 }
 
-export async function list(req, res) {
-  const query = req.valid.query;
+export async function getBooks(req: Request, res: Response) {
+  const query = req.valid!.query as BookQuery;
   const { page, limit } = query;
   const skip = (page - 1) * limit;
   const where = buildWhere(query);
@@ -53,47 +56,47 @@ export async function list(req, res) {
   });
 }
 
-export async function getOne(req, res) {
-  const { id } = req.valid.params;
+export async function getBook(req: Request, res: Response) {
+  const { id } = req.valid!.params as IdParams;
   const book = await prisma.book.findUnique({ where: { id }, include: { author: true } });
-  if (!book) return res.status(404).json({ message: "Ном олдсонгүй" });
+  if (!book) {
+    res.status(404).json({ message: "Ном олдсонгүй" });
+    return;
+  }
   res.json(book);
 }
 
-export async function create(req, res) {
+export async function createBook(req: Request, res: Response) {
+  const body = req.valid!.body as CreateBook;
   try {
-    const book = await prisma.book.create({
-      data: req.valid.body,
-      include: { author: true }
-    });
+    const book = await prisma.book.create({ data: body, include: { author: true } });
     res.status(201).json(book);
-  } catch (err) {
-    if (err.code === "P2003") {
-      return res.status(400).json({ message: "Зохиолч олдсонгүй", field: "authorId" });
+  } catch (err: any) {
+    if (err?.code === "P2003") {
+      res.status(400).json({ message: "Зохиолч олдсонгүй", field: "authorId" });
+      return;
     }
     throw err;
   }
 }
 
-export async function update(req, res) {
-  const { id } = req.valid.params;
+export async function updateBook(req: Request, res: Response) {
+  const { id } = req.valid!.params as IdParams;
+  const body = req.valid!.body as UpdateBook;
   try {
-    const book = await prisma.book.update({
-      where: { id },
-      data: req.valid.body,
-      include: { author: true }
-    });
+    const book = await prisma.book.update({ where: { id }, data: body, include: { author: true } });
     res.json(book);
-  } catch (err) {
-    if (err.code === "P2003") {
-      return res.status(400).json({ message: "Зохиолч олдсонгүй", field: "authorId" });
+  } catch (err: any) {
+    if (err?.code === "P2003") {
+      res.status(400).json({ message: "Зохиолч олдсонгүй", field: "authorId" });
+      return;
     }
     res.status(404).json({ message: "Ном олдсонгүй" });
   }
 }
 
-export async function remove(req, res) {
-  const { id } = req.valid.params;
+export async function deleteBook(req: Request, res: Response) {
+  const { id } = req.valid!.params as IdParams;
   try {
     await prisma.book.delete({ where: { id } });
     res.status(204).end();
